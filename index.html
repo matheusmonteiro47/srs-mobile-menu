@@ -239,6 +239,11 @@
   if (tg) {
     tg.ready();
     tg.expand();
+    // Sem isso, um toque com leve arraste (comum em tela sensivel ao toque)
+    // e interpretado pelo Telegram como "puxar para fechar" e a Mini App
+    // fecha sozinha ao clicar em qualquer botao, principalmente nas listas
+    // mais longas (ex: Malha Fiscal).
+    if (tg.disableVerticalSwipes) { tg.disableVerticalSwipes(); }
     applyTheme();
     tg.onEvent('themeChanged', applyTheme);
   }
