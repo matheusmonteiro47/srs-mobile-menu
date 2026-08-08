@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>SRS Mobile</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #17181d;
+    --card: #2b2c33;
+    --card-hover: #34353d;
+    --text: #ffffff;
+    --hint: #9a9ba3;
+    --accent: #6f7bff;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  #app {
+    padding: 12px 12px 28px;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--hint);
+    margin: 6px 4px 12px;
+    letter-spacing: .2px;
+  }
+  .grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  button.item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    text-align: left;
+    background: var(--card);
+    color: var(--text);
+    border: none;
+    border-radius: 14px;
+    padding: 14px 16px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .12s ease;
+  }
+  button.item:active { background: var(--card-hover); }
+  button.item .emoji { font-size: 18px; line-height: 1; flex: 0 0 auto; }
+  button.item .label { flex: 1 1 auto; }
+  button.item .chev { color: var(--hint); font-size: 13px; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .footer-hint {
+    text-align: center;
+    color: var(--hint);
+    font-size: 12px;
+    margin-top: 18px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="screen-main" class="screen active">
+    <h1>SRS Mobile &mdash; Escolha uma operacao</h1>
+    <div id="grid-main" class="grid"></div>
+    <div class="footer-hint">Os relatorios continuam sendo enviados aqui na conversa.</div>
+  </div>
+
+  <div id="screen-sub" class="screen">
+    <h1 id="sub-title">Escolha o relatorio</h1>
+    <div id="grid-sub" class="grid"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var tg = window.Telegram && window.Telegram.WebApp;
+
+  var MAIN_MENU = [
+    { emoji: '📊', label: 'Malha Fiscal', sub: 'malha' },
+    { emoji: '💰', label: 'Extrato de Debitos', sub: 'debitos' },
+    { emoji: '📄', label: 'Relatorios do Contribuinte', sub: 'relcontrib' },
+    { emoji: '📜', label: 'Certidoes e Pendencias', sub: 'certidoes' },
+    { emoji: '✉️', label: 'Alterar E-mail', data: 'menu:5' },
+    { emoji: '🧾', label: 'Baixar XML da NF-e', data: 'menu:6' },
+    { emoji: '📈', label: 'SPED x Arrecadacao', data: 'menu:7' },
+    { emoji: '💳', label: 'Cobrancas DFe', data: 'menu:8' },
+    { emoji: '🏦', label: 'Consultar pagamento DAR', data: 'menu:9' },
+    { emoji: '🕵️', label: 'Termo de Averiguacao', data: 'menu:10' },
+    { emoji: '🧮', label: 'Emitir guia DAR', data: 'menu:11' },
+    { emoji: '📚', label: 'Totalizar SPED', sub: 'sped' },
+    { emoji: '🔎', label: 'Consultas RECEITA BX', sub: 'receitabx' },
+    { emoji: '🖥️', label: 'Status do computador', data: 'status' }
+  ];
+
+  var MALHA_NOMES = [
+    'MFIC01 - Omissao SPED', 'MFIC02 - SPED sem movimento', 'MFIC03 - Notas omissas',
+    'MFIC04 - Notas divergentes', 'MFIC05 - Cartao de credito', 'MFIC06 - Notas inexistentes',
+    'MFIC07 - Declarado x arrecadado', 'MFIC08 - Pendente', 'MFIC11 - Omissao inventario',
+    'MFIC13 - Omissao Simples', 'MFIC15 - Creditos indevidos', 'MFIC16 - Transferencia de credito',
+    'MFIC19 - Pendente', 'MFIC20 - Credito ICMS/FECOEP'
+  ];
+
+  var SUBMENUS = {
+    malha: {
+      title: 'Malha Fiscal',
+      items: MALHA_NOMES.map(function (nome, i) {
+        return { emoji: '📄', label: nome, data: 'rel:1:' + (i + 1) };
+      })
+    },
+    debitos: {
+      title: 'Extrato de Debitos',
+      items: [
+        { emoji: '📄', label: 'Extrato de Debito do Contribuinte', data: 'debito:1' },
+        { emoji: '📄', label: 'Debitos Extintos/Liquidados', data: 'debito:2' },
+        { emoji: '📄', label: 'Extrato de Confissao', data: 'debito:3' },
+        { emoji: '🔢', label: 'Extrato por numero do debito', data: 'debito:4' }
+      ]
+    },
+    relcontrib: {
+      title: 'Relatorios do Contribuinte',
+      items: [
+        { emoji: '📄', label: 'Notas Fiscais de Entrada', data: 'rel:3:1' },
+        { emoji: '📄', label: 'Consolidacao MFIC01/02/03/04/06', data: 'rel:3:2' },
+        { emoji: '📄', label: 'Consolidacao MFIC05', data: 'rel:3:3' },
+        { emoji: '📄', label: 'Consolidacao MFIC07/11/13', data: 'rel:3:4' },
+        { emoji: '📄', label: 'Historico de Expurgo', data: 'rel:3:5' }
+      ]
+    },
+    certidoes: {
+      title: 'Certidoes e Pendencias',
+      items: [
+        { emoji: '📜', label: 'Extrato de Pendencias', data: 'rel:4:1' },
+        { emoji: '📜', label: 'Certidao Positiva', data: 'rel:4:2' },
+        { emoji: '📜', label: 'Certidao Negativa (CND)', data: 'rel:4:3' }
+      ]
+    },
+    sped: {
+      title: 'Totalizar SPED',
+      items: [
+        { emoji: '📚', label: 'Conferencia detalhada do TXT', data: 'sped:detalhado' },
+        { emoji: '📚', label: 'Totalizacao do TXT', data: 'sped:resumo' }
+      ]
+    },
+    receitabx: {
+      title: 'Consultas RECEITA BX',
+      items: [
+        { emoji: '🔎', label: 'SPED Fiscal', data: 'receitabx:fiscal' },
+        { emoji: '🔎', label: 'SPED Contribuicoes', data: 'receitabx:contribuicoes' }
+      ]
+    }
+  };
+
+  var screenMain = document.getElementById('screen-main');
+  var screenSub = document.getElementById('screen-sub');
+  var gridMain = document.getElementById('grid-main');
+  var gridSub = document.getElementById('grid-sub');
+  var subTitle = document.getElementById('sub-title');
+
+  function applyTheme() {
+    if (!tg || !tg.themeParams) return;
+    var p = tg.themeParams;
+    var root = document.documentElement.style;
+    if (p.bg_color) root.setProperty('--bg', p.bg_color);
+    if (p.secondary_bg_color) root.setProperty('--card', p.secondary_bg_color);
+    if (p.text_color) root.setProperty('--text', p.text_color);
+    if (p.hint_color) root.setProperty('--hint', p.hint_color);
+    if (p.button_color) root.setProperty('--accent', p.button_color);
+  }
+
+  function makeButton(entry, onSelect) {
+    var btn = document.createElement('button');
+    btn.className = 'item';
+    var emoji = document.createElement('span');
+    emoji.className = 'emoji';
+    emoji.textContent = entry.emoji || '•';
+    var label = document.createElement('span');
+    label.className = 'label';
+    label.textContent = entry.label;
+    btn.appendChild(emoji);
+    btn.appendChild(label);
+    if (entry.sub) {
+      var chev = document.createElement('span');
+      chev.className = 'chev';
+      chev.textContent = '›';
+      btn.appendChild(chev);
+    }
+    btn.addEventListener('click', function () { onSelect(entry); });
+    return btn;
+  }
+
+  function sendAndClose(dataString) {
+    if (tg && tg.sendData) {
+      tg.sendData(dataString);
+    }
+    if (tg && tg.close) { tg.close(); }
+  }
+
+  function showMain() {
+    screenSub.classList.remove('active');
+    screenMain.classList.add('active');
+    if (tg && tg.BackButton) { tg.BackButton.hide(); }
+  }
+
+  function showSub(key) {
+    var def = SUBMENUS[key];
+    if (!def) return;
+    subTitle.textContent = def.title + ' — Escolha o relatorio';
+    gridSub.innerHTML = '';
+    def.items.forEach(function (item) {
+      gridSub.appendChild(makeButton(item, function (entry) { sendAndClose(entry.data); }));
+    });
+    screenMain.classList.remove('active');
+    screenSub.classList.add('active');
+    if (tg && tg.BackButton) {
+      tg.BackButton.show();
+      tg.BackButton.onClick(showMain);
+    }
+  }
+
+  MAIN_MENU.forEach(function (entry) {
+    gridMain.appendChild(makeButton(entry, function (item) {
+      if (item.sub) { showSub(item.sub); }
+      else { sendAndClose(item.data); }
+    }));
+  });
+
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    applyTheme();
+    tg.onEvent('themeChanged', applyTheme);
+  }
+})();
+</script>
+</body>
+</html>
